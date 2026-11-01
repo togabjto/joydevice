@@ -9,12 +9,12 @@ joydevice/
 ├── main.py                     # 入力検知＋アクション実行のエントリポイント
 ├── requirements.txt
 ├── config/
-│   ├── settings.json           # ボタン/オキニリングに割り当てたショートカット（Web UIから編集）
+│   ├── settings.json           # ボタン/スティック選択に割り当てたショートカット（Web UIから編集）
 │   └── joycon_map.json         # Joy-Conの生ボタン/軸インデックスの対応表（要キャリブレーション）
 ├── core/
 │   ├── config_manager.py       # 設定スキーマの一元管理・読み書き
 │   ├── joycon_listener.py      # 入力検知プログラム (pygame)
-│   ├── oshi_ring.py            # 「オキニリング」(ZLホールド+スティック8方向) の状態管理
+│   ├── oshi_ring.py            # 「スティック選択」(ZLホールド+スティック8方向) の状態管理
 │   ├── action_dispatcher.py    # アクション実行モジュール
 │   └── shortcut_executor.py    # pynputによるキー送出（クロスプラットフォーム）
 ├── web/
@@ -58,8 +58,8 @@ python main.py
 python main.py --web
 ```
 
-`--web` を付けた場合、ブラウザで `http://127.0.0.1:5001` を開くと設定UIにアクセスできます。
-（macOSでは5000番ポートを「AirPlayレシーバー」が使っていて、`127.0.0.1:5000` を開くと 403 エラーになることがあるため、
+`--web` を付けた場合、ブラウザで `http://localhost:5001` を開くと設定UIにアクセスできます。
+（macOSでは5000番ポートを「AirPlayレシーバー」が使っていて、`localhost:5000` を開くと 403 エラーになることがあるため、
 このシステムは標準で5001番を使います。変えたい場合は `--port 番号` で指定できます。）
 Web UI上での変更は `config/settings.json` に保存され、`main.py` 側は自動的に再読込します
 （再起動不要）。
@@ -78,7 +78,7 @@ python -m web.server
 **起動**（すでに起動中なら一度止めてから再起動）
 
 ```bash
-cd /Users/ogino/Documents/Desktop/5semseter/claude/joydevice && pip install -q -r requirements.txt && { [ -f /tmp/joydevice.pid ] && kill -9 "$(cat /tmp/joydevice.pid)" 2>/dev/null; sleep 1; nohup python3 main.py --web > /tmp/joydevice.log 2>&1 & echo $! > /tmp/joydevice.pid; sleep 3; echo "起動しました (PID $(cat /tmp/joydevice.pid)) → http://127.0.0.1:5001"; }
+cd /Users/ogino/Documents/Desktop/5semseter/claude/joydevice && pip install -q -r requirements.txt && { [ -f /tmp/joydevice.pid ] && kill -9 "$(cat /tmp/joydevice.pid)" 2>/dev/null; sleep 1; nohup python3 main.py --web > /tmp/joydevice.log 2>&1 & echo $! > /tmp/joydevice.pid; sleep 3; echo "起動しました (PID $(cat /tmp/joydevice.pid)) → http://localhost:5001"; }
 ```
 
 **状態確認・ログ表示**
@@ -98,7 +98,7 @@ Web UIだけを裏で動かしたい場合は、起動コマンドの `python3 m
 
 ## Web設定画面の使い方
 
-`http://127.0.0.1:5001` を開くと、ボタンごとの割り当てを画面から設定できます。
+`http://localhost:5001` を開くと、ボタンごとの割り当てを画面から設定できます。
 保存した内容は `config/settings.json` に書き込まれ、起動中の `main.py` が自動で読み直します（再起動は不要です）。
 
 ### 画面の見方
@@ -107,15 +107,18 @@ Web UIだけを裏で動かしたい場合は、起動コマンドの `python3 m
 
 - **左: ボタン割り当て** — Joy-Con(L) の絵の上のボタンをクリックすると、そのボタンの編集画面が開きます。
   黄色の枠が付いているボタンは、すでに何かが割り当てられています。マウスを乗せると割り当て内容が見えます。
-- **右: スティック+ZL（オキニリング）** — ZL を押しながらスティックを倒した8方向に、それぞれ別の動作を割り当てます。
+- **右: スティック選択** — ZL を押しながらスティックを倒した方向に、それぞれ別の動作を割り当てます。
   「貼付: …」と表示されている方向は、テキストの貼り付けが割り当てられています。
+- **「4方向」「8方向」ボタン** — スティック選択の方向数を切り替えます。選んでいる方が黄色になります（上の画面は4方向）。
+  4方向では斜めに倒しても上下左右のどれかに振り分けられ、8方向に戻すと斜めに割り当てた内容もそのまま使えます。
+- **接続状態** — スティック選択の下に、Joy-Con の接続状態（接続中/未接続）と、接続中のときだけ振動できるかどうかが表示されます。
 - **STICK の「カーソル切替」** — スティック押し込みに、後述のカーソル移動モードの切り替えが割り当てられている状態です。
 
 ### 編集画面
 
 ![編集画面](docs/images/web-ui-modal.png)
 
-ボタンをクリックすると開く画面です（上の例は「十字キー 上」）。
+ボタンをクリックすると開く画面です（上の例は「SL」。⌘+Shift+Tab が割り当てられています）。
 
 | 項目 | 説明 |
 | --- | --- |
@@ -132,13 +135,13 @@ Web UIだけを裏で動かしたい場合は、起動コマンドの `python3 m
 スティック押し込みを押すたびに、スティックでマウスカーソルを動かすモードがオン/オフされます。
 
 - オンの間、スティックの倒し具合に応じてカーソルが動きます（大きく倒すほど速くなります）。
-- `ZL` を押している間はオキニリングが優先され、カーソルは止まります。
+- `ZL` を押している間はスティック選択が優先され、カーソルは止まります。
 - 速度は `core/cursor_mover.py` の `MAX_SPEED_PX_PER_S` で調整できます。
 - マウスの操作にも、キー送出と同じ macOS のアクセシビリティ権限が必要です。
 
-## 3. オキニリングについて
+## 3. スティック選択について
 
-`ZL` を押している間だけ「オキニリングモード」になり、左スティックを倒した8方向
+`ZL` を押している間だけ「スティック選択モード」になり、左スティックを倒した8方向
 （上/右上/右/右下/下/左下/左/左上）それぞれに独立したショートカットを割り当てられます。
 
 - `ZL` を押してから一度もスティックを倒さずに離した場合は、`ZL` 単体に割り当てたアクションが実行されます。
