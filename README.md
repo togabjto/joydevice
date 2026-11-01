@@ -1,6 +1,6 @@
 # Joy-Con(L) PC左手デバイス化システム
 
-Nintendo Switch の Joy-Con（左）を、PC用の左手デバイス（ショートカット専用コントローラー）として使うためのシステムです。
+Nintendo Switch の Joy-Con（左）を、PC用の左手デバイス（ショートカット専用コントローラー）として使うためのシステムです。Macでのみ動作確認しております．joycon2は非対応です。joyconはパソコンにbluetoothした後にswich本体に戻した場合、再度パソコンに接続する際bluetooth接続を削除する必要があります。
 
 ## ディレクトリ構成
 
