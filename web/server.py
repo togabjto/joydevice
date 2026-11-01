@@ -9,13 +9,21 @@ Web UI設定プログラム (Config Server & UI)
 """
 from __future__ import annotations
 
+import json
 import logging
+import socket
 
 from flask import Flask, jsonify, render_template, request
 
+from bridge.rumble_patterns import SOCKET_PATH, STATUS_COMMAND
+from core import device_status
 from core.config_manager import (
     BUTTON_SLOTS,
+    DEFAULT_MODE,
+    DEFAULT_RING_MODE,
+    RING_MODES,
     DISPLAY_NAMES,
+    MODE_SLOTS,
     RING_DIRECTIONS,
     ConfigManager,
 )
@@ -30,7 +38,11 @@ def _validate_settings(payload: dict) -> tuple[dict | None, str | None]:
     if not isinstance(payload, dict):
         return None, "設定データはオブジェクトである必要があります"
 
-    cleaned = {"buttons": {}, "oshi_ring": {}}
+    ring_mode = payload.get("ring_mode", DEFAULT_RING_MODE)
+    if ring_mode not in RING_MODES or isinstance(ring_mode, bool):
+        return None, f"'ring_mode' は {list(RING_MODES)} のいずれかである必要があります"
+
+    cleaned = {"buttons": {}, "oshi_ring": {}, "ring_mode": ring_mode}
     sections = {"buttons": BUTTON_SLOTS, "oshi_ring": RING_DIRECTIONS}
 
     for section, valid_slots in sections.items():
@@ -58,8 +70,42 @@ def _validate_settings(payload: dict) -> tuple[dict | None, str | None]:
                 return None, f"'{section}.{slot}.text' は最大{MAX_TEXT_LENGTH}文字までです"
 
             cleaned[section][slot] = {"label": label[:100], "keys": keys, "text": text}
+            if section == "buttons" and slot in MODE_SLOTS:
+                mode = action.get("mode", DEFAULT_MODE)
+                if mode not in MODE_SLOTS[slot]:
+                    return None, f"'{section}.{slot}.mode' は {list(MODE_SLOTS[slot])} のいずれかである必要があります"
+                cleaned[section][slot]["mode"] = mode
 
     return cleaned, None
+
+
+def _query_rumble_status() -> dict:
+    """振動デーモンに状態を問い合わせ、振動できるかを分類して返す。
+
+    state: ready(振動できる) / failed(掴んでいるが指令が通らない) / no_handle(Joy-Conを掴めていない) /
+           no_daemon(デーモン未起動。初回の振動は自動起動のぶん遅れるが、振動自体はできる) /
+           busy(振動中で応答待ちのため判定を見送り)
+    """
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+            sock.settimeout(0.5)
+            sock.connect(str(SOCKET_PATH))
+            sock.sendall(STATUS_COMMAND.encode("utf-8"))
+            raw = sock.recv(1024)
+    except socket.timeout:
+        return {"state": "busy"}
+    except OSError:
+        return {"state": "no_daemon"}
+
+    try:
+        info = json.loads(raw.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        return {"state": "no_daemon"}
+    if not info.get("joystick"):
+        return {"state": "no_handle"}
+    if not info.get("probe_ok") or info.get("last_ok") is False:
+        return {"state": "failed"}
+    return {"state": "ready"}
 
 
 def create_app() -> Flask:
@@ -82,8 +128,17 @@ def create_app() -> Flask:
                 "button_slots": BUTTON_SLOTS,
                 "ring_directions": RING_DIRECTIONS,
                 "display_names": DISPLAY_NAMES,
+                "mode_slots": {slot: list(modes) for slot, modes in MODE_SLOTS.items()},
             }
         )
+
+    @app.get("/api/status")
+    def get_status():
+        status = device_status.snapshot()
+        # 振動の可否は、Joy-Conが接続中のときだけ調べる
+        if status["monitoring"] and status["connected"]:
+            status["rumble"] = _query_rumble_status()
+        return jsonify(status)
 
     @app.get("/api/config")
     def get_config():
@@ -106,4 +161,4 @@ def create_app() -> Flask:
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
-    create_app().run(host="127.0.0.1", port=5000, debug=True)
+    create_app().run(host="127.0.0.1", port=5001, debug=True)

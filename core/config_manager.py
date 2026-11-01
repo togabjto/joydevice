@@ -43,7 +43,20 @@ RING_DIRECTIONS: list[str] = [
     "up_left",
 ]
 
+# オキニリングの方向数。8方向 or 4方向(上下左右のみ。斜め4スロットは設定を残したまま無効になる)。
+RING_MODES: tuple[int, ...] = (8, 4)
+DEFAULT_RING_MODE = 8
+
 EMPTY_ACTION: dict[str, Any] = {"label": "", "keys": [], "text": ""}
+
+# 「専用アクション」と「自由に設定したショートカット」を切り替えられるスロットと、
+# 取りうるモード値。今はスティック押し込みのみ(カーソル移動モードのオン/オフ切り替え)。
+MODE_CURSOR_TOGGLE = "cursor_toggle"
+MODE_SHORTCUT = "shortcut"
+MODE_SLOTS: dict[str, tuple[str, ...]] = {
+    "stick_press": (MODE_CURSOR_TOGGLE, MODE_SHORTCUT),
+}
+DEFAULT_MODE = MODE_CURSOR_TOGGLE
 
 # UI表示用の日本語名。Web UIはこの辞書を参照するだけでよく、表示名をJS側にハードコードしない。
 DISPLAY_NAMES: dict[str, str] = {
@@ -69,10 +82,18 @@ DISPLAY_NAMES: dict[str, str] = {
 }
 
 
+def _empty_button(slot: str) -> dict[str, Any]:
+    action = dict(EMPTY_ACTION)
+    if slot in MODE_SLOTS:
+        action["mode"] = DEFAULT_MODE
+    return action
+
+
 def _empty_settings() -> dict[str, Any]:
     return {
-        "buttons": {slot: dict(EMPTY_ACTION) for slot in BUTTON_SLOTS},
+        "buttons": {slot: _empty_button(slot) for slot in BUTTON_SLOTS},
         "oshi_ring": {slot: dict(EMPTY_ACTION) for slot in RING_DIRECTIONS},
+        "ring_mode": DEFAULT_RING_MODE,
     }
 
 
@@ -89,6 +110,8 @@ class ConfigManager:
     def _normalize(self, raw: dict[str, Any]) -> dict[str, Any]:
         """欠けているスロットをデフォルト値で補完し、不明なキーは無視する。"""
         normalized = _empty_settings()
+        if raw.get("ring_mode") in RING_MODES:
+            normalized["ring_mode"] = raw["ring_mode"]
         for section in ("buttons", "oshi_ring"):
             for slot, action in (raw.get(section) or {}).items():
                 if slot not in normalized[section]:
@@ -101,6 +124,9 @@ class ConfigManager:
                     "keys": list(keys) if isinstance(keys, list) else [],
                     "text": str(action.get("text", "")),
                 }
+                if section == "buttons" and slot in MODE_SLOTS:
+                    mode = action.get("mode")
+                    normalized[section][slot]["mode"] = mode if mode in MODE_SLOTS[slot] else DEFAULT_MODE
         return normalized
 
     def reload(self, force: bool = False) -> bool:
@@ -133,6 +159,10 @@ class ConfigManager:
             with open(self._path, "w", encoding="utf-8") as f:
                 json.dump(normalized, f, ensure_ascii=False, indent=2)
             self._mtime = self._path.stat().st_mtime
+
+    def get_ring_mode(self) -> int:
+        with self._lock:
+            return self._settings.get("ring_mode", DEFAULT_RING_MODE)
 
     def get_action(self, section: str, slot: str) -> dict[str, Any]:
         with self._lock:

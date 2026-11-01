@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+import socket
 from pathlib import Path
 
 # rumble.py/notify_hook.py が常駐デーモンへ高速パスで接続する際に使うUnixドメインソケットのパス。
@@ -22,3 +23,23 @@ RUMBLE_PATTERNS: dict[str, list[tuple[float, float, int, float]]] = {
     "task_done": [(0.8, 0.8, 120, 0.25), (0.8, 0.8, 120, 0.1)],
     "default": [(0.5, 0.5, 250, 0.1)],
 }
+
+# デーモンに状態(Joy-Conを掴めているか・振動の指令が通るか)を問い合わせるコマンド名。
+# 応答はJSON1行。Web UIの接続状態表示が使う。
+STATUS_COMMAND = "__status__"
+
+# Joy-Conが(再)接続されたことをデーモンに知らせ、掴んでいるハンドルを捨てて探し直させるコマンド。
+# 繋ぎ直したあとのデーモンは古いハンドルのままだと、振動の指令がエラーにならず空振りする。
+RECONNECT_COMMAND = "__reconnect__"
+
+
+def send_to_daemon(command: str) -> bool:
+    """デーモンへコマンドを投げっぱなしで送る。デーモンに繋がったかどうかを返す。"""
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+            sock.settimeout(DAEMON_CONNECT_TIMEOUT_S)
+            sock.connect(str(SOCKET_PATH))
+            sock.sendall(command.encode("utf-8"))
+        return True
+    except OSError:
+        return False

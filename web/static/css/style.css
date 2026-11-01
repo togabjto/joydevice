@@ -225,7 +225,8 @@ body {
   position: relative;
   width: 320px;
   height: 320px;
-  margin: 24px auto;
+  /* 「上」ボタンは円の上端から約32pxはみ出すので、上の要素と重ならないよう余白を広く取る */
+  margin: 64px auto 40px;
 }
 
 .ring-center {
@@ -296,9 +297,12 @@ body {
 .modal h3 { margin-top: 0; }
 
 .field { display: block; margin-bottom: 16px; }
+/* .field等のdisplay指定がhidden属性に勝って表示されてしまうのを防ぐ */
+.field[hidden], #modal-custom[hidden] { display: none; }
 .field span { display: block; font-size: 0.8rem; color: var(--text-dim); margin-bottom: 6px; }
 
 .field input[type="text"],
+.field select,
 .field textarea {
   width: 100%;
   padding: 8px 10px;
@@ -357,3 +361,35 @@ body {
   z-index: 20;
 }
 .toast.error { background: var(--danger); }
+
+.click-add { margin-top: 12px; }
+.field .click-add-label { display: block; font-size: 0.8rem; color: var(--text-dim); margin-bottom: 6px; }
+.click-add-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+
+/* ---- オキニリングの8方向/4方向切り替え ---- */
+.ring-mode-switch { display: flex; justify-content: center; gap: 8px; margin: 12px 0 0; }
+.ring-mode-btn.active { background: var(--accent); color: #1a1a1a; border-color: var(--accent); font-weight: 700; }
+/* 4方向モードでは斜め4方向を隠す(設定内容は保持される) */
+.ring-compass.mode-4 .ring-up_right,
+.ring-compass.mode-4 .ring-down_right,
+.ring-compass.mode-4 .ring-down_left,
+.ring-compass.mode-4 .ring-up_left { display: none; }
+
+/* ---- Joy-Con接続状態 ---- */
+.device-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 12px 16px;
+  background: var(--btn);
+  border: 1px solid var(--btn-border);
+  border-radius: 12px;
+}
+.device-status-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--text-dim); flex: none; }
+.device-status[data-state="connected"] .device-status-dot { background: #4cd07d; box-shadow: 0 0 8px #4cd07d; }
+.device-status[data-state="disconnected"] .device-status-dot { background: var(--danger); }
+.device-status[data-state="offline"] .device-status-dot { background: var(--text-dim); }
+.device-status-text { display: flex; flex-direction: column; gap: 2px; }
+.device-status-title { font-weight: 600; font-size: 0.9rem; }
+.device-status-detail { color: var(--text-dim); font-size: 0.8rem; }

@@ -3,15 +3,14 @@
     "L": {
       "label": "コピー",
       "keys": [
-        "enter"
+        "mouse_left"
       ],
       "text": ""
     },
     "ZL": {
       "label": "ペースト",
       "keys": [
-        "cmd",
-        "v"
+        "enter"
       ],
       "text": ""
     },
@@ -55,7 +54,8 @@
         "shift",
         ";"
       ],
-      "text": ""
+      "text": "",
+      "mode": "cursor_toggle"
     },
     "dpad_up": {
       "label": "音量アップ",
@@ -136,5 +136,6 @@
       "keys": [],
       "text": "左上"
     }
-  }
+  },
+  "ring_mode": 4
 }

@@ -71,7 +71,11 @@
     <section class="panel ring-panel">
       <h2>スティック+ZL</h2>
       <p class="ring-desc">ZLをホールドしながらスティックを倒した方向に、独立したショートカットを割り当てます。</p>
-      <div class="ring-compass">
+      <div class="ring-mode-switch" role="group" aria-label="方向数">
+        <button class="btn btn-secondary ring-mode-btn" type="button" data-ring-mode="4">4方向</button>
+        <button class="btn btn-secondary ring-mode-btn" type="button" data-ring-mode="8">8方向</button>
+      </div>
+      <div class="ring-compass" id="ring-compass">
         <div class="ring-center">ZL<br>ホールド</div>
         <button class="ring-btn ring-up"         data-section="oshi_ring" data-slot="up"><span class="ring-label">上</span><span class="jc-assigned" data-target="oshi_ring:up"></span></button>
         <button class="ring-btn ring-up_right"   data-section="oshi_ring" data-slot="up_right"><span class="ring-label">右上</span><span class="jc-assigned" data-target="oshi_ring:up_right"></span></button>
@@ -82,12 +86,35 @@
         <button class="ring-btn ring-left"       data-section="oshi_ring" data-slot="left"><span class="ring-label">左</span><span class="jc-assigned" data-target="oshi_ring:left"></span></button>
         <button class="ring-btn ring-up_left"    data-section="oshi_ring" data-slot="up_left"><span class="ring-label">左上</span><span class="jc-assigned" data-target="oshi_ring:up_left"></span></button>
       </div>
+
+      <div class="device-status" id="device-status" data-state="unknown">
+        <span class="device-status-dot"></span>
+        <div class="device-status-text">
+          <span class="device-status-title">Joy-Con(L)</span>
+          <span class="device-status-detail" id="device-status-detail">確認中…</span>
+        </div>
+      </div>
+      <div class="device-status" id="rumble-status" data-state="unknown" hidden>
+        <span class="device-status-dot"></span>
+        <div class="device-status-text">
+          <span class="device-status-title">振動</span>
+          <span class="device-status-detail" id="rumble-status-detail"></span>
+        </div>
+      </div>
     </section>
   </main>
 
   <div id="modal" class="modal-overlay" hidden>
     <div class="modal">
       <h3 id="modal-title">設定</h3>
+      <div class="field" id="modal-mode-field" hidden>
+        <span>動作</span>
+        <select id="modal-mode">
+          <option value="cursor_toggle">カーソル切り替え（専用）：押すたびにスティックでのカーソル移動をオン/オフ</option>
+          <option value="shortcut">ショートカット（自由に設定）</option>
+        </select>
+      </div>
+      <div id="modal-custom">
       <label class="field">
         <span>ラベル（メモ）</span>
         <input type="text" id="modal-label" maxlength="100" placeholder="例: コピー">
@@ -97,12 +124,22 @@
         <div id="modal-keys" class="key-chips"></div>
         <button id="record-btn" class="btn btn-record" type="button">キーを記録</button>
         <button id="clear-keys-btn" class="btn btn-secondary" type="button">クリア</button>
+        <div class="click-add">
+          <span class="click-add-label">クリックを追加：</span>
+          <div class="click-add-grid">
+            <button class="btn btn-secondary" type="button" data-click="mouse_left">左クリック</button>
+            <button class="btn btn-secondary" type="button" data-click="mouse_right">右クリック</button>
+            <button class="btn btn-secondary" type="button" data-click="mouse_middle">中クリック</button>
+            <button class="btn btn-secondary" type="button" data-click="mouse_double">ダブルクリック</button>
+          </div>
+        </div>
         <p id="record-hint" class="record-hint" hidden>キーボードのキーを押してください（複数同時押し可）。終わったら「記録終了」を押してください。</p>
       </div>
       <label class="field">
         <span>貼り付けテキスト（入力すると上のキーより優先されます）</span>
         <textarea id="modal-text" rows="3" maxlength="2000" placeholder="例: よろしくお願いします"></textarea>
       </label>
+      </div>
       <div class="modal-actions">
         <button id="save-btn" class="btn btn-primary" type="button">保存</button>
         <button id="cancel-btn" class="btn btn-secondary" type="button">キャンセル</button>

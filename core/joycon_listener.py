@@ -77,9 +77,15 @@ class JoyConListener:
             logger.exception("イベントコールバック処理中にエラーが発生しました: %s", name)
 
     def _connect(self) -> bool:
-        pygame.joystick.quit()
-        pygame.joystick.init()
-        self._joystick = self._find_joystick()
+        try:
+            pygame.joystick.quit()
+            pygame.joystick.init()
+            self._joystick = self._find_joystick()
+        except pygame.error as exc:
+            # Bluetooth接続の直後は "Couldn't load stick calibration" など一時的なエラーが
+            # 出ることがある。落ちずに未接続扱いにして、run()側の1秒周期の再試行に任せる。
+            logger.warning("Joy-Conの初期化に失敗しました(1秒後に再試行します): %s", exc)
+            self._joystick = None
         self._hat_state.clear()
         self._pressed_names.clear()
         self._stick_value = [0.0, 0.0]
@@ -153,7 +159,17 @@ class JoyConListener:
                     time.sleep(1.0)
                     continue
 
-            for event in pygame.event.get():
+            try:
+                events = pygame.event.get()
+            except (pygame.error, SystemError, KeyError) as exc:
+                # 繋ぎ直しの最中は、pygame内部のデバイス表が一時的に食い違って
+                # event.get() 自体が例外を投げることがある。落ちずに接続し直す。
+                logger.warning("イベント取得に失敗しました(再接続します): %r", exc)
+                self._joystick = None
+                time.sleep(1.0)
+                continue
+
+            for event in events:
                 if event.type == pygame.JOYDEVICEADDED:
                     # _connect()内のjoystick.quit()/init()自体がこのイベントを
                     # 生成することがあるため、ここでは無視する

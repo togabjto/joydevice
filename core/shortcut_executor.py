@@ -13,6 +13,8 @@ import sys
 import time
 
 from pynput.keyboard import Controller, Key, KeyCode
+from pynput.mouse import Button
+from pynput.mouse import Controller as MouseController
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +55,16 @@ _MEDIA_KEY_ATTRS: dict[str, str] = {
     "volume_up": "media_volume_up",
     "volume_down": "media_volume_down",
     "volume_mute": "media_volume_mute",
+}
+
+
+# マウスクリックの名称 -> (pynput.mouse.Button, クリック回数)。
+# keys 配列にキー名と並べて指定でき、修飾キーとの組み合わせ(例: ["cmd", "mouse_left"])も可能。
+MOUSE_CLICKS: dict[str, tuple[Button, int]] = {
+    "mouse_left": (Button.left, 1),
+    "mouse_right": (Button.right, 1),
+    "mouse_middle": (Button.middle, 1),
+    "mouse_double": (Button.left, 2),
 }
 
 
@@ -118,6 +130,7 @@ class ShortcutExecutor:
 
     def __init__(self) -> None:
         self._controller = Controller()
+        self._mouse = MouseController()
         # macOSでは権限不足だと無音で失敗するため、起動時に検出して案内する。
         check_macos_accessibility()
 
@@ -126,12 +139,16 @@ class ShortcutExecutor:
             return
 
         resolved: list[Key | KeyCode] = []
+        clicks: list[tuple[Button, int]] = []
         for name in keys:
+            if name in MOUSE_CLICKS:
+                clicks.append(MOUSE_CLICKS[name])
+                continue
             key = resolve_key(name)
             if key is not None:
                 resolved.append(key)
 
-        if not resolved:
+        if not resolved and not clicks:
             return
 
         pressed: list[Key | KeyCode] = []
@@ -139,6 +156,10 @@ class ShortcutExecutor:
             for key in resolved:
                 self._controller.press(key)
                 pressed.append(key)
+                time.sleep(_KEY_EVENT_DELAY)
+            # 修飾キーを押したままクリックする(例: cmd+クリック)
+            for button, count in clicks:
+                self._mouse.click(button, count)
                 time.sleep(_KEY_EVENT_DELAY)
         finally:
             for key in reversed(pressed):

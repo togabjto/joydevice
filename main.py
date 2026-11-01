@@ -20,6 +20,7 @@ import sys
 import threading
 from pathlib import Path
 
+from core import device_status
 from core.action_dispatcher import ActionDispatcher
 from core.config_manager import ConfigManager, load_joycon_map
 from core.joycon_listener import JoyConListener
@@ -31,7 +32,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Joy-Con(L) PC左手デバイス化システム")
     parser.add_argument("--web", action="store_true", help="設定Webサーバーも同時に起動する")
     parser.add_argument("--host", default="127.0.0.1", help="Webサーバーのホスト (--web時のみ有効)")
-    parser.add_argument("--port", type=int, default=5000, help="Webサーバーのポート (--web時のみ有効)")
+    parser.add_argument("--port", type=int, default=5001, help="Webサーバーのポート (--web時のみ有効)")
     parser.add_argument("--debug", action="store_true", help="デバッグログを有効にする")
     return parser.parse_args()
 
@@ -45,7 +46,9 @@ def start_web_server(host: str, port: int) -> None:
     try:
         # make_server()はコンストラクタ内でソケットをbindするため、
         # ポート競合などの起動失敗をこの時点（メインスレッド）で検知できる。
-        server = make_server(host, port, app)
+        # threaded=True: ブラウザが開きっぱなしの空接続(preconnect)を持つと、単一スレッドの
+        # サーバーはその接続を待ち続けて他のリクエストが全て固まってしまうため。
+        server = make_server(host, port, app, threaded=True)
     except OSError as exc:
         raise RuntimeError(
             f"設定Webサーバーを起動できませんでした（http://{host}:{port} は使用中の可能性があります）: {exc}"
@@ -90,11 +93,13 @@ def main() -> None:
 
     listener = JoyConListener(hw_map, on_event)
     logger.info("Joy-Con(L) の入力監視を開始します。終了するには Ctrl+C を押してください。")
+    device_status.set_monitoring(True)
     try:
         listener.run()
     except KeyboardInterrupt:
         logger.info("終了します。")
     finally:
+        device_status.set_monitoring(False)
         listener.stop()
 
 
