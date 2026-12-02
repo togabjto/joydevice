@@ -78,7 +78,7 @@ python -m web.server
 **起動**（すでに起動中なら一度止めてから再起動）
 
 ```bash
-cd /Users/ogino/Documents/Desktop/5semseter/claude/joydevice && pip install -q -r requirements.txt && { [ -f /tmp/joydevice.pid ] && kill -9 "$(cat /tmp/joydevice.pid)" 2>/dev/null; sleep 1; nohup python3 main.py --web > /tmp/joydevice.log 2>&1 & echo $! > /tmp/joydevice.pid; sleep 3; echo "起動しました (PID $(cat /tmp/joydevice.pid)) → http://localhost:5001"; }
+cd /Users/UserName/Documents/Desktop/5semseter/claude/joydevice && pip install -q -r requirements.txt && { [ -f /tmp/joydevice.pid ] && kill -9 "$(cat /tmp/joydevice.pid)" 2>/dev/null; sleep 1; nohup python3 main.py --web > /tmp/joydevice.log 2>&1 & echo $! > /tmp/joydevice.pid; sleep 3; echo "起動しました (PID $(cat /tmp/joydevice.pid)) → http://localhost:5001"; }
 ```
 
 **状態確認・ログ表示**
