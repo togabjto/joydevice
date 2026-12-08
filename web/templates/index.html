@@ -13,9 +13,25 @@
     <div id="toast" class="toast" hidden></div>
   </header>
 
+  <div class="profile-bar">
+    <label>編集する設定
+      <select id="profile-select"></select>
+    </label>
+    <button id="profile-delete-btn" class="btn btn-secondary" type="button" hidden>このアプリの設定を削除</button>
+    <label>アプリを追加
+      <select id="profile-add"></select>
+    </label>
+    <p class="record-hint" id="profile-hint"></p>
+  </div>
+
   <main class="layout">
     <section class="panel joycon-panel">
       <h2>ボタン割り当て</h2>
+      <div class="rumble-all" role="group" aria-label="全ボタンの振動">
+        <span>全ボタンの振動</span>
+        <button class="btn btn-secondary" type="button" data-rumble-all="on">すべてON</button>
+        <button class="btn btn-secondary" type="button" data-rumble-all="off">すべてOFF</button>
+      </div>
       <div class="joycon-body">
         <button class="jc-btn jc-zl" data-section="buttons" data-slot="ZL" title="ZL（ホールド中はスティック選択として動作）">
           <span class="jc-btn-name">ZL</span>
@@ -102,17 +118,51 @@
         </div>
       </div>
     </section>
+
+    <section class="panel dial-panel">
+      <h2>ダイヤル設定</h2>
+      <p class="ring-desc">マイナスボタンでダイヤルモードを切り替え、スティックを回して操作します。</p>
+      <label class="field" for="dial-step">
+        <span>目盛りの細かさ（1目盛りの角度。小さいほど細かい）</span>
+        <input type="range" id="dial-step" min="5" max="90" step="1" value="24">
+      </label>
+      <p class="dial-step-value" id="dial-step-value"></p>
+
+      <h3 class="dial-heading">1目盛りごとの操作</h3>
+      <button class="dial-action" type="button" data-section="dial_actions" data-slot="ccw">
+        <span>↺ 反時計回り</span><span class="jc-assigned" data-target="dial_actions:ccw"></span>
+      </button>
+      <button class="dial-action" type="button" data-section="dial_actions" data-slot="cw">
+        <span>↻ 時計回り</span><span class="jc-assigned" data-target="dial_actions:cw"></span>
+      </button>
+
+      <h3 class="dial-heading">まとめて設定</h3>
+      <div class="click-add-grid">
+        <button class="btn btn-secondary" type="button" data-dial-preset="brush">ブラシサイズ</button>
+        <button class="btn btn-secondary" type="button" data-dial-preset="zoom">ズーム</button>
+        <button class="btn btn-secondary" type="button" data-dial-preset="scroll">スクロール</button>
+        <button class="btn btn-secondary" type="button" data-dial-preset="timeline">タイムライン送り</button>
+        <button class="btn btn-secondary" type="button" data-dial-preset="volume">音量</button>
+      </div>
+    </section>
+
+    <section class="panel log-panel">
+      <h2>入力ログ</h2>
+      <p class="log-live" id="log-stick">スティック: 中央</p>
+      <button id="log-clear-btn" class="btn btn-secondary" type="button">表示をクリア</button>
+      <ul class="log-list" id="log-list"></ul>
+    </section>
   </main>
 
   <div id="modal" class="modal-overlay" hidden>
     <div class="modal">
       <h3 id="modal-title">設定</h3>
+      <label class="rumble-check" id="modal-rumble-field" hidden>
+        <input type="checkbox" id="modal-rumble"> 押したときに振動する
+      </label>
       <div class="field" id="modal-mode-field" hidden>
         <span>動作</span>
-        <select id="modal-mode">
-          <option value="cursor_toggle">カーソル切り替え（専用）：押すたびにスティックでのカーソル移動をオン/オフ</option>
-          <option value="shortcut">ショートカット（自由に設定）</option>
-        </select>
+        <select id="modal-mode"></select>
       </div>
       <div id="modal-custom">
       <label class="field">
@@ -125,17 +175,24 @@
         <button id="record-btn" class="btn btn-record" type="button">キーを記録</button>
         <button id="clear-keys-btn" class="btn btn-secondary" type="button">クリア</button>
         <div class="click-add">
-          <span class="click-add-label">クリックを追加：</span>
+          <span class="click-add-label">マウス・音量を追加：</span>
           <div class="click-add-grid">
             <button class="btn btn-secondary" type="button" data-click="mouse_left">左クリック</button>
             <button class="btn btn-secondary" type="button" data-click="mouse_right">右クリック</button>
             <button class="btn btn-secondary" type="button" data-click="mouse_middle">中クリック</button>
             <button class="btn btn-secondary" type="button" data-click="mouse_double">ダブルクリック</button>
+            <button class="btn btn-secondary" type="button" data-click="scroll_up">上スクロール</button>
+            <button class="btn btn-secondary" type="button" data-click="scroll_down">下スクロール</button>
+            <button class="btn btn-secondary" type="button" data-click="scroll_left">左スクロール</button>
+            <button class="btn btn-secondary" type="button" data-click="scroll_right">右スクロール</button>
+            <button class="btn btn-secondary" type="button" data-click="volume_up">音量を上げる</button>
+            <button class="btn btn-secondary" type="button" data-click="volume_down">音量を下げる</button>
           </div>
         </div>
         <p id="record-hint" class="record-hint" hidden>キーボードのキーを押してください（複数同時押し可）。終わったら「記録終了」を押してください。</p>
       </div>
-      <label class="field">
+      <p class="record-hint" id="text-cleared-hint" hidden>キーを使うため、貼り付けテキストを空にしました（キャンセルすれば元のままです）。</p>
+      <label class="field" id="modal-text-field">
         <span>貼り付けテキスト（入力すると上のキーより優先されます）</span>
         <textarea id="modal-text" rows="3" maxlength="2000" placeholder="例: よろしくお願いします"></textarea>
       </label>

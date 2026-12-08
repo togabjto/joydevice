@@ -16,10 +16,17 @@ import socket
 from flask import Flask, jsonify, render_template, request
 
 from bridge.rumble_patterns import SOCKET_PATH, STATUS_COMMAND
-from core import device_status
+from core import active_app, device_status, input_log
 from core.config_manager import (
     BUTTON_SLOTS,
-    DEFAULT_MODE,
+    DEFAULT_DIAL_STEP_DEG,
+    DIAL_STEP_DEG_MAX,
+    DIAL_STEP_DEG_MIN,
+    DIAL_SLOTS,
+    is_valid_dial_step,
+    MAX_APP_NAME_LENGTH,
+    MAX_PROFILES,
+    normalize_profiles,
     DEFAULT_RING_MODE,
     RING_MODES,
     DISPLAY_NAMES,
@@ -42,8 +49,15 @@ def _validate_settings(payload: dict) -> tuple[dict | None, str | None]:
     if ring_mode not in RING_MODES or isinstance(ring_mode, bool):
         return None, f"'ring_mode' は {list(RING_MODES)} のいずれかである必要があります"
 
-    cleaned = {"buttons": {}, "oshi_ring": {}, "ring_mode": ring_mode}
-    sections = {"buttons": BUTTON_SLOTS, "oshi_ring": RING_DIRECTIONS}
+    dial = payload.get("dial", {})
+    if not isinstance(dial, dict):
+        return None, "'dial' はオブジェクトである必要があります"
+    step_deg = dial.get("step_deg", DEFAULT_DIAL_STEP_DEG)
+    if not is_valid_dial_step(step_deg):
+        return None, f"'dial.step_deg' は {DIAL_STEP_DEG_MIN}〜{DIAL_STEP_DEG_MAX} の整数である必要があります"
+
+    cleaned = {"buttons": {}, "oshi_ring": {}, "dial_actions": {}, "ring_mode": ring_mode, "dial": {"step_deg": step_deg}}
+    sections = {"buttons": BUTTON_SLOTS, "oshi_ring": RING_DIRECTIONS, "dial_actions": DIAL_SLOTS}
 
     for section, valid_slots in sections.items():
         raw_section = payload.get(section, {})
@@ -70,11 +84,34 @@ def _validate_settings(payload: dict) -> tuple[dict | None, str | None]:
                 return None, f"'{section}.{slot}.text' は最大{MAX_TEXT_LENGTH}文字までです"
 
             cleaned[section][slot] = {"label": label[:100], "keys": keys, "text": text}
+            if section == "buttons":
+                rumble = action.get("rumble", False)
+                if not isinstance(rumble, bool):
+                    return None, f"'{section}.{slot}.rumble' は true/false である必要があります"
+                cleaned[section][slot]["rumble"] = rumble
             if section == "buttons" and slot in MODE_SLOTS:
-                mode = action.get("mode", DEFAULT_MODE)
+                mode = action.get("mode", MODE_SLOTS[slot][0])
                 if mode not in MODE_SLOTS[slot]:
                     return None, f"'{section}.{slot}.mode' は {list(MODE_SLOTS[slot])} のいずれかである必要があります"
                 cleaned[section][slot]["mode"] = mode
+
+    profiles = payload.get("profiles", {})
+    if not isinstance(profiles, dict) or len(profiles) > MAX_PROFILES:
+        return None, f"'profiles' は最大{MAX_PROFILES}件のオブジェクトである必要があります"
+    for app, profile in profiles.items():
+        if not app or len(app) > MAX_APP_NAME_LENGTH or not isinstance(profile, dict):
+            return None, f"アプリ名は1〜{MAX_APP_NAME_LENGTH}文字である必要があります"
+        for section, actions in profile.items():
+            if not isinstance(actions, dict):
+                return None, f"'profiles.{app}.{section}' はオブジェクトである必要があります"
+            for slot, action in actions.items():
+                if not isinstance(action, dict):
+                    return None, f"'profiles.{app}.{section}.{slot}' はオブジェクトである必要があります"
+                if len(action.get("keys") or []) > MAX_KEYS_PER_ACTION:
+                    return None, f"キーは最大{MAX_KEYS_PER_ACTION}個までです"
+                if len(str(action.get("text", ""))) > MAX_TEXT_LENGTH:
+                    return None, f"テキストは最大{MAX_TEXT_LENGTH}文字までです"
+    cleaned["profiles"] = normalize_profiles(profiles)
 
     return cleaned, None
 
@@ -139,6 +176,14 @@ def create_app() -> Flask:
         if status["monitoring"] and status["connected"]:
             status["rumble"] = _query_rumble_status()
         return jsonify(status)
+
+    @app.get("/api/log")
+    def get_log():
+        return jsonify(input_log.snapshot(request.args.get("after", 0, type=int)))
+
+    @app.get("/api/apps")
+    def get_apps():
+        return jsonify({"apps": active_app.list_apps()})
 
     @app.get("/api/config")
     def get_config():

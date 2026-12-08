@@ -393,3 +393,61 @@ body {
 .device-status-text { display: flex; flex-direction: column; gap: 2px; }
 .device-status-title { font-weight: 600; font-size: 0.9rem; }
 .device-status-detail { color: var(--text-dim); font-size: 0.8rem; }
+
+/* ---- ダイヤル設定 ---- */
+.dial-panel { width: 300px; }
+.dial-panel input[type="range"] { width: 100%; accent-color: var(--accent); }
+.dial-step-value { color: var(--accent); font-weight: 600; text-align: center; }
+
+.dial-heading { font-size: 0.9rem; margin: 20px 0 8px; }
+.dial-action {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 10px 12px;
+  background: var(--btn);
+  color: var(--text);
+  border: 2px solid var(--btn-border);
+  border-radius: 10px;
+  cursor: pointer;
+  font-family: inherit;
+}
+.dial-action:hover { border-color: var(--accent); }
+.dial-action .jc-assigned { max-width: 150px; font-size: 0.75rem; }
+/* 項目が増えてもモーダルが画面からはみ出さないようにする */
+.modal { max-height: 90vh; overflow-y: auto; }
+
+/* ---- ボタンの振動 ---- */
+.rumble-all { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 0.8rem; color: var(--text-dim); }
+.rumble-all .btn { margin-right: 0; }
+.rumble-check { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; font-size: 0.9rem; cursor: pointer; }
+.rumble-check[hidden] { display: none; }
+.rumble-check input { accent-color: var(--accent); }
+
+/* ---- アプリごとの設定 ---- */
+.profile-bar { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; align-items: center; padding: 16px 32px 0; font-size: 0.85rem; }
+.profile-bar select { margin-left: 8px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--btn-border); background: var(--btn); color: var(--text); max-width: 240px; }
+.profile-bar p { width: 100%; margin: 0; text-align: center; }
+.jc-assigned.inherited { color: var(--text-dim); }
+
+/* ---- 入力ログ ---- */
+.log-panel { width: 380px; }
+.log-live { color: var(--accent); font-size: 0.85rem; min-height: 2.4em; }
+.log-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 8px 12px;
+  height: 480px;
+  overflow-y: auto;
+  background: var(--btn);
+  border: 1px solid var(--btn-border);
+  border-radius: 12px;
+  font-family: Menlo, monospace;
+  font-size: 0.75rem;
+  line-height: 1.7;
+}
+.log-action { color: var(--accent); }
+.log-device { overflow-wrap: anywhere; }
+.log-stick { color: var(--text-dim); }

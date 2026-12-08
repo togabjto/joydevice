@@ -49,7 +49,9 @@ class OshiRingState:
         on_zl_tap: Callable[[], None],
         deadzone: float = 0.5,
         ring_mode_provider: Callable[[], int] | None = None,
+        on_direction_enter: Callable[[str], None] | None = None,
     ) -> None:
+        self._on_direction_enter = on_direction_enter
         self._ring_mode_provider = ring_mode_provider or (lambda: 8)
         self._on_ring_action = on_ring_action
         self._on_zl_tap = on_zl_tap
@@ -89,6 +91,9 @@ class OshiRingState:
 
         previous_direction = self._current_direction
         self._current_direction = direction
+        # 閾値を超えて方向が決まった瞬間と、隣の方向へ境界を越えた瞬間を知らせる
+        if direction is not None and self._on_direction_enter is not None:
+            self._on_direction_enter(direction)
         if direction is None and previous_direction is not None:
             self._ring_used = True
             self._on_ring_action(previous_direction)

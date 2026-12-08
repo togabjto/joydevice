@@ -43,6 +43,8 @@ def start_web_server(host: str, port: int) -> None:
     from web.server import create_app
 
     app = create_app()
+    # 画面が短い間隔でログ等を取得するため、アクセスログは警告以上だけ出す
+    logging.getLogger("werkzeug").setLevel(logging.WARNING)
     try:
         # make_server()はコンストラクタ内でソケットをbindするため、
         # ポート競合などの起動失敗をこの時点（メインスレッド）で検知できる。
@@ -91,7 +93,8 @@ def main() -> None:
             logger.error("%s", exc)
             return
 
-    listener = JoyConListener(hw_map, on_event)
+    listener = JoyConListener(hw_map, on_event, on_tick=dispatcher.dial.tick)
+    dispatcher.dial.set_haptic(listener.rumble)
     logger.info("Joy-Con(L) の入力監視を開始します。終了するには Ctrl+C を押してください。")
     device_status.set_monitoring(True)
     try:

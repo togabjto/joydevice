@@ -29,9 +29,15 @@ EventCallback = Callable[[str, dict[str, Any]], None]
 
 
 class JoyConListener:
-    def __init__(self, hw_map: dict[str, Any], callback: EventCallback) -> None:
+    def __init__(
+        self,
+        hw_map: dict[str, Any],
+        callback: EventCallback,
+        on_tick: Callable[[], None] | None = None,
+    ) -> None:
         self._hw_map = hw_map
         self._callback = callback
+        self._on_tick = on_tick
         self._joystick: pygame.joystick.JoystickType | None = None
         self._running = False
 
@@ -129,9 +135,10 @@ class JoyConListener:
             self._stick_value[0] = value
         elif index == self._stick_y_axis:
             self._stick_value[1] = -value if self._invert_y else value
-        else:
-            return
 
+    def _flush_stick(self) -> None:
+        """X軸とY軸は別々のイベントで届くため、両方を反映してからまとめて通知する。
+        片方だけ新しい値で角度を計算すると、回転の検出がブレる。"""
         x, y = self._stick_value
         # 各軸を独立して切り捨てると斜め入力(両軸とも小さめ)が失われるため、
         # 合成の大きさ(magnitude)で判定する。閾値未満のときだけ原点に丸める。
@@ -143,6 +150,15 @@ class JoyConListener:
             return
         self._last_emitted_stick = (x, y)
         self._emit("stick_move", {"x": x, "y": y})
+
+    def rumble(self, low: float, high: float, duration_ms: int) -> bool:
+        """接続中のJoy-Conを振動させる(待たずに戻る)。入力監視ループのスレッドから呼ぶこと。"""
+        if self._joystick is None:
+            return False
+        try:
+            return bool(self._joystick.rumble(low, high, duration_ms))
+        except pygame.error:
+            return False
 
     def stop(self) -> None:
         self._running = False
@@ -182,6 +198,8 @@ class JoyConListener:
                     ):
                         self._joystick = None
                     continue
+                if event.type in (pygame.JOYBUTTONDOWN, pygame.JOYBUTTONUP, pygame.JOYHATMOTION):
+                    self._flush_stick()  # ボタンより先に起きたスティック操作の順序を保つ
                 if event.type == pygame.JOYBUTTONDOWN:
                     self._handle_button(event.button, True)
                 elif event.type == pygame.JOYBUTTONUP:
@@ -191,4 +209,7 @@ class JoyConListener:
                 elif event.type == pygame.JOYAXISMOTION:
                     self._handle_axis(event.axis, event.value)
 
+            self._flush_stick()
+            if self._on_tick is not None:
+                self._on_tick()
             time.sleep(interval)

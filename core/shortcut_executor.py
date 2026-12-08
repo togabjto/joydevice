@@ -68,6 +68,16 @@ MOUSE_CLICKS: dict[str, tuple[Button, int]] = {
 }
 
 
+# スクロールの名称 -> (横, 縦) の移動量。縦は+が上。量は好みで調整する。
+_SCROLL_AMOUNT = 3
+MOUSE_SCROLLS: dict[str, tuple[int, int]] = {
+    "scroll_up": (0, _SCROLL_AMOUNT),
+    "scroll_down": (0, -_SCROLL_AMOUNT),
+    "scroll_left": (-_SCROLL_AMOUNT, 0),
+    "scroll_right": (_SCROLL_AMOUNT, 0),
+}
+
+
 def check_macos_accessibility(prompt: bool = True) -> bool | None:
     """macOSでアクセシビリティ権限が付与されているか確認する。
 
@@ -134,13 +144,17 @@ class ShortcutExecutor:
         # macOSでは権限不足だと無音で失敗するため、起動時に検出して案内する。
         check_macos_accessibility()
 
-    def execute(self, keys: list[str]) -> None:
+    def execute(self, keys: list[str], delay: float = _KEY_EVENT_DELAY) -> None:
         if not keys:
             return
 
         resolved: list[Key | KeyCode] = []
         clicks: list[tuple[Button, int]] = []
+        scrolls: list[tuple[int, int]] = []
         for name in keys:
+            if name in MOUSE_SCROLLS:
+                scrolls.append(MOUSE_SCROLLS[name])
+                continue
             if name in MOUSE_CLICKS:
                 clicks.append(MOUSE_CLICKS[name])
                 continue
@@ -148,7 +162,7 @@ class ShortcutExecutor:
             if key is not None:
                 resolved.append(key)
 
-        if not resolved and not clicks:
+        if not resolved and not clicks and not scrolls:
             return
 
         pressed: list[Key | KeyCode] = []
@@ -156,17 +170,19 @@ class ShortcutExecutor:
             for key in resolved:
                 self._controller.press(key)
                 pressed.append(key)
-                time.sleep(_KEY_EVENT_DELAY)
+                time.sleep(delay)
             # 修飾キーを押したままクリックする(例: cmd+クリック)
             for button, count in clicks:
                 self._mouse.click(button, count)
-                time.sleep(_KEY_EVENT_DELAY)
+                time.sleep(delay)
+            for dx, dy in scrolls:
+                self._mouse.scroll(dx, dy)
         finally:
             for key in reversed(pressed):
                 self._controller.release(key)
-                time.sleep(_KEY_EVENT_DELAY)
+                time.sleep(delay)
 
-    def paste_text(self, text: str) -> None:
+    def paste_text(self, text: str, delay: float = _KEY_EVENT_DELAY) -> None:
         """文字列をクリップボード経由で一括入力する（macOS専用）。
 
         1文字ずつキー送出すると長い文字列で取りこぼしが発生しやすいため、
@@ -182,4 +198,4 @@ class ShortcutExecutor:
             logger.exception("クリップボードへのコピーに失敗しました（pbcopyはmacOS専用です）")
             return
 
-        self.execute(["cmd", "v"])
+        self.execute(["cmd", "v"], delay=delay)
